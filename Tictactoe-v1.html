@@ -1,0 +1,817 @@
+
+<h2 class="sr-only">Tic-Tac-Toe Grandmaster Singularity AI — permainan interaktif melawan AI yang tidak terkalahkan</h2>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body, :root {
+    --clr-bg: #0a0a0f;
+    --clr-surface: #12121a;
+    --clr-panel: #1a1a26;
+    --clr-border: rgba(255,255,255,0.08);
+    --clr-accent: #7f77dd;
+    --clr-accent2: #1d9e75;
+    --clr-danger: #d85a30;
+    --clr-amber: #ef9f27;
+    --clr-text: #e8e6f0;
+    --clr-muted: #8886a0;
+    --clr-x: #7f77dd;
+    --clr-o: #1d9e75;
+    font-family: 'Syne', sans-serif;
+  }
+
+  .app {
+    min-height: 100vh;
+    background: var(--clr-bg);
+    color: var(--clr-text);
+    display: grid;
+    grid-template-columns: 280px 1fr 280px;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+    min-height: 700px;
+  }
+
+  .header {
+    grid-column: 1 / -1;
+    padding: 20px 32px 16px;
+    border-bottom: 0.5px solid var(--clr-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--clr-surface);
+  }
+
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--clr-accent), var(--clr-accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .logo-text { font-size: 17px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo-sub { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--clr-muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 1px; }
+
+  .header-stats {
+    display: flex; gap: 24px;
+  }
+  .stat-pill {
+    display: flex; flex-direction: column; align-items: center;
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 8px; padding: 6px 16px; min-width: 60px;
+  }
+  .stat-val { font-size: 18px; font-weight: 700; }
+  .stat-lbl { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--clr-muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 1px; }
+  .stat-val.x-col { color: var(--clr-x); }
+  .stat-val.o-col { color: var(--clr-o); }
+  .stat-val.d-col { color: var(--clr-amber); }
+
+  .left-panel, .right-panel {
+    padding: 20px 16px;
+    border-right: 0.5px solid var(--clr-border);
+    background: var(--clr-surface);
+    overflow-y: auto;
+    max-height: 660px;
+  }
+  .right-panel { border-right: none; border-left: 0.5px solid var(--clr-border); }
+
+  .panel-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; color: var(--clr-muted);
+    text-transform: uppercase; letter-spacing: 2px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 0.5px solid var(--clr-border);
+  }
+
+  .profile-card {
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 10px; padding: 14px; margin-bottom: 12px;
+  }
+  .profile-type {
+    font-size: 13px; font-weight: 700; color: var(--clr-accent);
+    margin-bottom: 4px;
+  }
+  .profile-desc { font-size: 11px; color: var(--clr-muted); line-height: 1.5; }
+
+  .bar-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .bar-name { font-size: 11px; color: var(--clr-muted); }
+  .bar-val { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--clr-text); }
+  .bar-track { background: rgba(255,255,255,0.05); border-radius: 3px; height: 4px; margin-bottom: 10px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+  .bar-fill.purple { background: var(--clr-accent); }
+  .bar-fill.green { background: var(--clr-accent2); }
+  .bar-fill.amber { background: var(--clr-amber); }
+
+  .thought-log {
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 10px; padding: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; line-height: 1.8;
+    max-height: 260px; overflow-y: auto;
+  }
+  .thought-entry { margin-bottom: 4px; }
+  .thought-entry.info { color: var(--clr-muted); }
+  .thought-entry.trap { color: var(--clr-amber); }
+  .thought-entry.win { color: var(--clr-accent2); }
+  .thought-entry.danger { color: var(--clr-danger); }
+  .thought-entry.accent { color: var(--clr-accent); }
+
+  .center {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 24px 32px; gap: 20px;
+  }
+
+  .status-bar {
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 10px; padding: 10px 24px;
+    font-size: 13px; font-weight: 700;
+    text-align: center; width: 100%; max-width: 360px;
+    min-height: 44px; display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s;
+  }
+  .status-bar.player-turn { border-color: rgba(127,119,221,0.4); color: var(--clr-x); }
+  .status-bar.ai-turn { border-color: rgba(29,158,117,0.4); color: var(--clr-o); }
+  .status-bar.win-human { border-color: rgba(127,119,221,0.6); color: var(--clr-x); background: rgba(127,119,221,0.1); }
+  .status-bar.win-ai { border-color: rgba(29,158,117,0.6); color: var(--clr-o); background: rgba(29,158,117,0.1); }
+  .status-bar.draw { border-color: rgba(239,159,39,0.4); color: var(--clr-amber); }
+
+  .board-wrap { position: relative; }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 100px);
+    grid-template-rows: repeat(3, 100px);
+    gap: 6px;
+  }
+
+  .cell {
+    width: 100px; height: 100px;
+    background: var(--clr-panel);
+    border: 0.5px solid var(--clr-border);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 40px; font-weight: 800;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+  .cell:hover:not(.taken):not(.locked) {
+    background: rgba(127,119,221,0.08);
+    border-color: rgba(127,119,221,0.3);
+    transform: scale(1.03);
+  }
+  .cell.x { color: var(--clr-x); border-color: rgba(127,119,221,0.3); }
+  .cell.o { color: var(--clr-o); border-color: rgba(29,158,117,0.3); }
+  .cell.taken { cursor: default; }
+  .cell.locked { cursor: not-allowed; }
+  .cell.winning {
+    background: rgba(239,159,39,0.12);
+    border-color: rgba(239,159,39,0.6);
+    animation: pulse-win 0.8s ease-in-out infinite alternate;
+  }
+  .cell.last-move { border-color: rgba(29,158,117,0.7); }
+  .cell.hint { background: rgba(127,119,221,0.05); border-color: rgba(127,119,221,0.25); }
+
+  @keyframes pulse-win { from { box-shadow: 0 0 0 0 rgba(239,159,39,0); } to { box-shadow: 0 0 12px 2px rgba(239,159,39,0.25); } }
+  @keyframes pop-in { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.1); } 100% { transform: scale(1); opacity: 1; } }
+  .cell-symbol { display: inline-block; animation: pop-in 0.25s ease forwards; }
+
+  .board-overlay {
+    position: absolute; inset: 0;
+    background: rgba(10,10,15,0.6);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; color: var(--clr-muted);
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 1px;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .board-overlay.visible { opacity: 1; pointer-events: all; }
+
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+  .btn {
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    color: var(--clr-text); border-radius: 8px;
+    padding: 8px 18px; font-family: 'Syne', sans-serif;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    letter-spacing: 0.5px;
+  }
+  .btn:hover { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.2); }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { border-color: rgba(127,119,221,0.5); color: var(--clr-accent); }
+  .btn.primary:hover { background: rgba(127,119,221,0.1); }
+  .btn.danger-btn { border-color: rgba(216,90,48,0.4); color: var(--clr-danger); }
+
+  .difficulty-wrap { display: flex; gap: 6px; }
+  .diff-btn {
+    padding: 6px 12px;
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    color: var(--clr-muted); border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .diff-btn.active { background: rgba(127,119,221,0.15); border-color: var(--clr-accent); color: var(--clr-accent); }
+
+  .confidence-meter {
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 12px;
+  }
+  .conf-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--clr-muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 8px; }
+  .conf-val { font-size: 22px; font-weight: 800; color: var(--clr-accent2); margin-bottom: 6px; }
+  .conf-sub { font-size: 10px; color: var(--clr-muted); }
+
+  .pattern-list { display: flex; flex-direction: column; gap: 6px; }
+  .pattern-item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 6px; padding: 7px 10px;
+    font-size: 11px;
+  }
+  .pattern-name { color: var(--clr-muted); }
+  .pattern-count { font-family: 'JetBrains Mono', monospace; color: var(--clr-accent); font-size: 11px; }
+
+  .move-seq {
+    display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px;
+  }
+  .move-chip {
+    width: 22px; height: 22px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace; font-size: 9px;
+    background: rgba(255,255,255,0.05); border: 0.5px solid var(--clr-border);
+    color: var(--clr-muted);
+  }
+  .move-chip.x-move { background: rgba(127,119,221,0.15); border-color: rgba(127,119,221,0.3); color: var(--clr-x); }
+  .move-chip.o-move { background: rgba(29,158,117,0.12); border-color: rgba(29,158,117,0.3); color: var(--clr-o); }
+
+  .mini-board {
+    display: grid; grid-template-columns: repeat(3,16px); grid-template-rows: repeat(3,16px); gap: 2px;
+  }
+  .mini-cell {
+    width: 16px; height: 16px; background: rgba(255,255,255,0.04);
+    border-radius: 2px; display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 700;
+  }
+  .mini-cell.x { color: var(--clr-x); }
+  .mini-cell.o { color: var(--clr-o); }
+
+  .section-gap { margin-bottom: 16px; }
+
+  .sym-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(29,158,117,0.12); border: 0.5px solid rgba(29,158,117,0.3);
+    border-radius: 5px; padding: 3px 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--clr-accent2);
+    margin-top: 4px;
+  }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+</style>
+
+<div class="app" id="app">
+
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">&#9651;</div>
+      <div>
+        <div class="logo-text">Grandmaster Singularity AI</div>
+        <div class="logo-sub">Adaptive · Symmetric · Perfect-Play</div>
+      </div>
+    </div>
+    <div class="header-stats">
+      <div class="stat-pill">
+        <div class="stat-val x-col" id="sc-human">0</div>
+        <div class="stat-lbl">Anda</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-val d-col" id="sc-draw">0</div>
+        <div class="stat-lbl">Seri</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-val o-col" id="sc-ai">0</div>
+        <div class="stat-lbl">AI</div>
+      </div>
+    </div>
+    <div class="difficulty-wrap">
+      <div class="diff-btn" data-d="easy" onclick="setDifficulty('easy')">Mudah</div>
+      <div class="diff-btn active" data-d="hard" onclick="setDifficulty('hard')">Grandmaster</div>
+      <div class="diff-btn" data-d="singularity" onclick="setDifficulty('singularity')">Singularity</div>
+    </div>
+  </div>
+
+  <div class="left-panel">
+    <div class="panel-title">Opponent Profiling</div>
+
+    <div class="profile-card" id="profile-card">
+      <div class="profile-type" id="profile-type">Belum Terdeteksi</div>
+      <div class="profile-desc" id="profile-desc">Mainkan beberapa ronde untuk AI menganalisis gaya bermainmu.</div>
+    </div>
+
+    <div class="section-gap">
+      <div class="bar-label"><span class="bar-name">Corner Tendency</span><span class="bar-val" id="bar-corner-val">0%</span></div>
+      <div class="bar-track"><div class="bar-fill purple" id="bar-corner" style="width:0%"></div></div>
+      <div class="bar-label"><span class="bar-name">Center Rush</span><span class="bar-val" id="bar-center-val">0%</span></div>
+      <div class="bar-track"><div class="bar-fill green" id="bar-center" style="width:0%"></div></div>
+      <div class="bar-label"><span class="bar-name">Agresivitas</span><span class="bar-val" id="bar-aggr-val">0%</span></div>
+      <div class="bar-track"><div class="bar-fill amber" id="bar-aggr" style="width:0%"></div></div>
+      <div class="bar-label"><span class="bar-name">Defensive Rate</span><span class="bar-val" id="bar-def-val">0%</span></div>
+      <div class="bar-track"><div class="bar-fill purple" id="bar-def" style="width:0%"></div></div>
+    </div>
+
+    <div class="panel-title" style="margin-top:4px">Riwayat Langkah</div>
+    <div class="move-seq" id="move-seq"></div>
+
+    <div class="panel-title" style="margin-top:16px">Error Tendency Patterns</div>
+    <div class="pattern-list" id="pattern-list">
+      <div class="pattern-item"><span class="pattern-name">Belum ada data</span></div>
+    </div>
+  </div>
+
+  <div class="center">
+    <div class="status-bar player-turn" id="status-bar">Giliran Anda — Klik sel untuk bermain</div>
+
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+      <div class="board-overlay" id="board-overlay">AI sedang berpikir...</div>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" onclick="newGame()">&#8635; Ronde Baru</button>
+      <button class="btn" onclick="toggleHint()">&#128161; Hint</button>
+      <button class="btn danger-btn" onclick="resetAll()">&#128465; Reset Semua</button>
+    </div>
+
+    <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--clr-muted);text-align:center;max-width:320px;line-height:1.8">
+      AI menggunakan Minimax + Alpha-Beta Pruning + Symmetry Invariance + Transposition Table + Opponent Profiling
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div class="panel-title">AI Thought Process</div>
+
+    <div class="confidence-meter">
+      <div class="conf-label">Prediksi AI</div>
+      <div class="conf-val" id="conf-val">—</div>
+      <div class="conf-sub" id="conf-sub">Menunggu giliran AI...</div>
+    </div>
+
+    <div class="section-gap">
+      <div class="bar-label"><span class="bar-name">Eval Score</span><span class="bar-val" id="eval-score-val">+0.0</span></div>
+      <div class="bar-track"><div class="bar-fill purple" id="eval-bar" style="width:50%"></div></div>
+      <div class="bar-label"><span class="bar-name">Trap Score</span><span class="bar-val" id="trap-score-val">0</span></div>
+      <div class="bar-track"><div class="bar-fill amber" id="trap-bar" style="width:0%"></div></div>
+      <div class="bar-label"><span class="bar-name">Complexity</span><span class="bar-val" id="complex-val">0</span></div>
+      <div class="bar-track"><div class="bar-fill green" id="complex-bar" style="width:0%"></div></div>
+    </div>
+
+    <div class="panel-title">Log Pikiran AI</div>
+    <div class="thought-log" id="thought-log">
+      <div class="thought-entry info">> Sistem diinisialisasi.</div>
+      <div class="thought-entry info">> Menunggu permainan dimulai...</div>
+    </div>
+
+    <div class="panel-title" style="margin-top:14px">Symmetry Map</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <div class="mini-board" id="sym-board-1"></div>
+      <div style="font-size:18px;color:var(--clr-muted)">&#8596;</div>
+      <div class="mini-board" id="sym-board-2"></div>
+    </div>
+    <div class="sym-badge" id="sym-badge">Rotasi: 0°</div>
+
+    <div class="panel-title" style="margin-top:14px">Transposition Cache</div>
+    <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--clr-muted);line-height:1.8">
+      <div>Entri cache: <span style="color:var(--clr-accent)" id="cache-count">0</span></div>
+      <div>Nodes dipangkas: <span style="color:var(--clr-accent2)" id="nodes-pruned">0</span></div>
+      <div>Killer moves: <span style="color:var(--clr-amber)" id="killer-count">0</span></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const WINNING_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const HEURISTIC_WEIGHTS = [3,2,3,2,4,2,3,2,3]; // corner=3, edge=2, center=4
+const FORK_BONUS = 10;
+const ROTATIONS = [
+  [0,1,2,3,4,5,6,7,8],
+  [6,3,0,7,4,1,8,5,2],
+  [8,7,6,5,4,3,2,1,0],
+  [2,5,8,1,4,7,0,3,6]
+];
+const REFLECTIONS = [
+  [2,1,0,5,4,3,8,7,6],
+  [6,7,8,3,4,5,0,1,2]
+];
+const ALL_TRANSFORMS = [...ROTATIONS, ...REFLECTIONS];
+
+let state = {
+  board: Array(9).fill(null),
+  current: 'X',
+  gameOver: false,
+  winner: null,
+  winLine: [],
+  lastMove: -1,
+  scores: {human:0, ai:0, draw:0},
+  difficulty: 'hard',
+  showHint: false,
+  hintCell: -1,
+  moveHistory: [],
+  profile: { corners:0, centers:0, edges:0, total:0, blocks:0, attacks:0 },
+  patterns: {},
+  transTable: new Map(),
+  killerMoves: [],
+  nodesPruned: 0,
+  totalCacheMisses: 0,
+  currentGameMoves: [],
+  aiThought: { score: 0, trap: 0, complexity: 0, label: '', prediction: '' }
+};
+
+function canonical(board) {
+  const variants = ALL_TRANSFORMS.map(t => t.map(i => board[i] || '.').join(''));
+  return variants.sort()[0];
+}
+
+function checkWinner(board) {
+  for (const [a,b,c] of WINNING_LINES) {
+    if (board[a] && board[a] === board[b] && board[a] === board[c]) return { winner: board[a], line: [a,b,c] };
+  }
+  if (board.every(c => c !== null)) return { winner: 'draw', line: [] };
+  return null;
+}
+
+function heuristicScore(board, player) {
+  let score = 0;
+  for (const [a,b,c] of WINNING_LINES) {
+    const line = [board[a], board[b], board[c]];
+    const pc = line.filter(x => x === player).length;
+    const ec = line.filter(x => x === null).length;
+    if (pc + ec === 3) score += pc * pc;
+  }
+  return score;
+}
+
+function forkCount(board, player) {
+  let forks = 0;
+  const threats = WINNING_LINES.filter(([a,b,c]) => {
+    const line = [board[a], board[b], board[c]];
+    return line.filter(x => x === player).length === 2 && line.includes(null);
+  });
+  const emptyCells = new Set();
+  threats.forEach(([a,b,c]) => [board[a]===null?a:null, board[b]===null?b:null, board[c]===null?c:null].filter(x=>x!==null).forEach(x=>emptyCells.add(x)));
+  return threats.length;
+}
+
+function complexityScore(board, move) {
+  const tmp = [...board]; tmp[move] = 'O';
+  const oFork = forkCount(tmp, 'O');
+  const xFork = forkCount(tmp, 'X');
+  return oFork + xFork + HEURISTIC_WEIGHTS[move];
+}
+
+function minimax(board, depth, alpha, beta, isMax, player) {
+  const opp = player === 'O' ? 'X' : 'O';
+  const key = canonical(board) + (isMax ? '1' : '0');
+  if (state.transTable.has(key)) { state.nodesPruned++; return state.transTable.get(key); }
+
+  const res = checkWinner(board);
+  if (res) {
+    const val = res.winner === 'O' ? 10 - depth : res.winner === 'X' ? depth - 10 : 0;
+    state.transTable.set(key, val);
+    return val;
+  }
+  if (depth >= 9) return 0;
+
+  const empties = board.map((v,i) => v===null?i:-1).filter(i=>i>=0);
+  const ordered = [...state.killerMoves.filter(m => empties.includes(m)), ...empties.filter(m => !state.killerMoves.includes(m))];
+
+  if (isMax) {
+    let best = -Infinity;
+    for (const i of ordered) {
+      board[i] = 'O';
+      const val = minimax(board, depth+1, alpha, beta, false, player);
+      board[i] = null;
+      if (val > best) { best = val; if (depth === 0) state.killerMoves = [i, ...state.killerMoves].slice(0,4); }
+      alpha = Math.max(alpha, best);
+      if (beta <= alpha) { state.nodesPruned++; break; }
+    }
+    state.transTable.set(key, best);
+    return best;
+  } else {
+    let best = Infinity;
+    for (const i of ordered) {
+      board[i] = 'X';
+      const val = minimax(board, depth+1, alpha, beta, true, player);
+      board[i] = null;
+      best = Math.min(best, val);
+      beta = Math.min(beta, best);
+      if (beta <= alpha) { state.nodesPruned++; break; }
+    }
+    state.transTable.set(key, best);
+    return best;
+  }
+}
+
+function getBestMove(board) {
+  const empties = board.map((v,i) => v===null?i:-1).filter(i=>i>=0);
+  if (state.difficulty === 'easy' && Math.random() < 0.5) return empties[Math.floor(Math.random()*empties.length)];
+
+  let bestVal = -Infinity, bestMove = -1;
+  let trapScore = 0, complexity = 0;
+  const scores = [];
+
+  for (const i of empties) {
+    board[i] = 'O';
+    let val = minimax(board, 0, -Infinity, Infinity, false, 'O');
+    board[i] = null;
+    const hw = HEURISTIC_WEIGHTS[i] * 0.1;
+    const fk = forkCount([...board.slice(0,i), 'O', ...board.slice(i+1)], 'O') * FORK_BONUS * 0.05;
+    const cs = complexityScore(board, i);
+    val += hw + fk + (state.difficulty === 'singularity' ? cs * 0.15 : 0);
+    scores.push({ move: i, val, trap: fk, complexity: cs });
+    if (val > bestVal) { bestVal = val; bestMove = i; trapScore = fk; complexity = cs; }
+  }
+
+  const isTrap = trapScore > 1;
+  const label = isTrap ? 'Jebakan Terdeteksi' : bestVal >= 8 ? 'Kemenangan Pasti' : bestVal <= -8 ? 'Bertahan' : bestVal > 0 ? 'Posisi Unggul' : 'Ekuilibrium';
+  const prediction = bestVal >= 8 ? 'Kemenangan: 100%' : isTrap ? `Kemungkinan jebakan berhasil: ${Math.min(95, 60 + trapScore*15)}%` : bestVal > 0 ? `Prediksi unggul: ${Math.min(80, 50 + bestVal*8)}%` : 'Draw optimal dipilih';
+
+  state.aiThought = { score: bestVal, trap: trapScore, complexity, label, prediction };
+  return bestMove;
+}
+
+function getSymmetryInfo(board) {
+  let bestRot = 0, bestScore = Infinity;
+  ROTATIONS.forEach((rot, idx) => {
+    const rotBoard = rot.map(i => board[i] || '.');
+    const hash = rotBoard.join('');
+    if (hash < bestScore) { bestScore = hash; bestRot = idx; }
+  });
+  const angles = [0, 90, 180, 270];
+  return { angle: angles[bestRot], transform: ROTATIONS[bestRot] };
+}
+
+function classifyProfile() {
+  const p = state.profile;
+  if (p.total < 3) return { type: 'Belum Terdeteksi', desc: 'Mainkan beberapa ronde untuk AI menganalisis gaya bermainmu.' };
+  const cornerRate = p.corners / p.total;
+  const centerRate = p.centers / p.total;
+  const aggrRate = p.attacks / p.total;
+  if (cornerRate > 0.5) return { type: 'Corner Specialist', desc: 'Kamu suka menguasai sudut. AI akan counter dengan strategi edge-fork.' };
+  if (centerRate > 0.4) return { type: 'Center Rusher', desc: 'Kamu agresif dari tengah. AI akan menjebak dari sudut-sudut.' };
+  if (aggrRate > 0.5) return { type: 'Aggressive Attacker', desc: 'Kamu menyerang. AI akan bermain counter-attacking dan menunggu celah.' };
+  return { type: 'Defensive Player', desc: 'Kamu cenderung reaktif. AI akan bermain expansive untuk memaksamu kewalahan.' };
+}
+
+function addThought(text, type='info') {
+  const log = document.getElementById('thought-log');
+  const entry = document.createElement('div');
+  entry.className = `thought-entry ${type}`;
+  entry.textContent = `> ${text}`;
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+}
+
+function updateAIPanel() {
+  const t = state.aiThought;
+  document.getElementById('conf-val').textContent = t.prediction || '—';
+  document.getElementById('conf-sub').textContent = t.label || '...';
+  const evalNorm = Math.min(100, Math.max(0, (t.score + 10) * 5));
+  document.getElementById('eval-score-val').textContent = (t.score >= 0 ? '+' : '') + t.score.toFixed(1);
+  document.getElementById('eval-bar').style.width = evalNorm + '%';
+  document.getElementById('trap-score-val').textContent = t.trap.toFixed(1);
+  document.getElementById('trap-bar').style.width = Math.min(100, t.trap * 20) + '%';
+  document.getElementById('complex-val').textContent = t.complexity;
+  document.getElementById('complex-bar').style.width = Math.min(100, t.complexity * 10) + '%';
+  document.getElementById('cache-count').textContent = state.transTable.size;
+  document.getElementById('nodes-pruned').textContent = state.nodesPruned;
+  document.getElementById('killer-count').textContent = state.killerMoves.length;
+}
+
+function updateProfilePanel() {
+  const p = state.profile;
+  const total = Math.max(1, p.total);
+  const coPct = Math.round(p.corners/total*100);
+  const cePct = Math.round(p.centers/total*100);
+  const agPct = Math.round(p.attacks/total*100);
+  const dfPct = Math.round(p.blocks/total*100);
+  document.getElementById('bar-corner').style.width = coPct + '%';
+  document.getElementById('bar-corner-val').textContent = coPct + '%';
+  document.getElementById('bar-center').style.width = cePct + '%';
+  document.getElementById('bar-center-val').textContent = cePct + '%';
+  document.getElementById('bar-aggr').style.width = agPct + '%';
+  document.getElementById('bar-aggr-val').textContent = agPct + '%';
+  document.getElementById('bar-def').style.width = dfPct + '%';
+  document.getElementById('bar-def-val').textContent = dfPct + '%';
+
+  const prof = classifyProfile();
+  document.getElementById('profile-type').textContent = prof.type;
+  document.getElementById('profile-desc').textContent = prof.desc;
+
+  const patEl = document.getElementById('pattern-list');
+  const entries = Object.entries(state.patterns).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  if (entries.length) {
+    patEl.innerHTML = entries.map(([k,v]) => `<div class="pattern-item"><span class="pattern-name">${k}</span><span class="pattern-count">×${v}</span></div>`).join('');
+  }
+}
+
+function updateMoveSeq() {
+  const el = document.getElementById('move-seq');
+  el.innerHTML = state.currentGameMoves.map((m,i) => {
+    const isX = m.player === 'X';
+    return `<div class="move-chip ${isX?'x-move':'o-move'}" title="Sel ${m.cell}">${m.cell}</div>`;
+  }).join('');
+}
+
+function updateSymMap() {
+  const sym = getSymmetryInfo(state.board);
+  const b1el = document.getElementById('sym-board-1');
+  const b2el = document.getElementById('sym-board-2');
+  const rotated = sym.transform.map(i => state.board[i]);
+  [state.board, rotated].forEach((bd, idx) => {
+    const el = idx === 0 ? b1el : b2el;
+    el.innerHTML = bd.map((c, i) => `<div class="mini-cell ${c?c.toLowerCase():''}">${c||''}</div>`).join('');
+  });
+  document.getElementById('sym-badge').textContent = `Rotasi: ${sym.angle}°`;
+}
+
+function renderBoard() {
+  const boardEl = document.getElementById('board');
+  boardEl.innerHTML = '';
+  state.board.forEach((cell, i) => {
+    const div = document.createElement('div');
+    div.className = 'cell';
+    if (cell) { div.classList.add(cell.toLowerCase(), 'taken'); }
+    if (i === state.lastMove) div.classList.add('last-move');
+    if (state.winLine.includes(i)) div.classList.add('winning');
+    if (!cell && !state.gameOver) {
+      if (state.current === 'X') div.onclick = () => humanMove(i);
+      if (state.showHint && state.hintCell === i) div.classList.add('hint');
+    } else { div.classList.add('locked'); }
+    if (cell) {
+      const span = document.createElement('span');
+      span.className = 'cell-symbol';
+      span.textContent = cell;
+      div.appendChild(span);
+    }
+    boardEl.appendChild(div);
+  });
+  updateMoveSeq();
+  updateSymMap();
+}
+
+function setStatus(text, cls='') {
+  const el = document.getElementById('status-bar');
+  el.textContent = text;
+  el.className = 'status-bar ' + cls;
+}
+
+function trackMove(cell, player) {
+  const corners = [0,2,6,8], center = [4], edges = [1,3,5,7];
+  if (player === 'X') {
+    state.profile.total++;
+    if (corners.includes(cell)) state.profile.corners++;
+    if (center.includes(cell)) state.profile.centers++;
+    if (edges.includes(cell)) state.profile.edges++;
+    const oFork = forkCount(state.board, 'O');
+    if (oFork > 0) state.profile.blocks++;
+    else state.profile.attacks++;
+  }
+  state.currentGameMoves.push({ cell, player });
+}
+
+function storeErrorPattern() {
+  const xMoves = state.currentGameMoves.filter(m => m.player === 'X').map(m => m.cell);
+  if (xMoves.length >= 2) {
+    const key = xMoves.slice(0,3).join('-');
+    state.patterns[key] = (state.patterns[key] || 0) + 1;
+  }
+}
+
+function humanMove(i) {
+  if (state.gameOver || state.board[i] || state.current !== 'X') return;
+  state.board[i] = 'X';
+  state.lastMove = i;
+  trackMove(i, 'X');
+  const res = checkWinner(state.board);
+  if (res) { endGame(res); return; }
+  state.current = 'O';
+  setStatus('AI sedang berpikir...', 'ai-turn');
+  document.getElementById('board-overlay').classList.add('visible');
+  renderBoard();
+  setTimeout(() => aiMove(), 400);
+}
+
+function aiMove() {
+  state.nodesPruned = 0;
+  const move = getBestMove([...state.board]);
+  document.getElementById('board-overlay').classList.remove('visible');
+  if (move === -1) return;
+  state.board[move] = 'O';
+  state.lastMove = move;
+  state.currentGameMoves.push({ cell: move, player: 'O' });
+
+  const t = state.aiThought;
+  addThought(`Langkah AI: sel ${move} | Eval: ${t.score>=0?'+':''}${t.score.toFixed(2)} (${t.label})`, t.trap > 1 ? 'trap' : t.score >= 8 ? 'win' : 'accent');
+  if (t.trap > 1) addThought(`Jebakan bifurkasi aktif! Fork score: +${t.trap.toFixed(1)}`, 'trap');
+  updateAIPanel();
+
+  const res = checkWinner(state.board);
+  if (res) { endGame(res); return; }
+  state.current = 'X';
+  setStatus('Giliran Anda', 'player-turn');
+  updateProfilePanel();
+  renderBoard();
+}
+
+function endGame(res) {
+  state.gameOver = true;
+  state.winLine = res.line;
+  if (res.winner === 'X') {
+    state.scores.human++;
+    document.getElementById('sc-human').textContent = state.scores.human;
+    setStatus('Luar biasa! Anda menang!', 'win-human');
+    addThought('Pemain menang. Analisis error dilakukan.', 'danger');
+  } else if (res.winner === 'O') {
+    state.scores.ai++;
+    document.getElementById('sc-ai').textContent = state.scores.ai;
+    setStatus('AI menang! Anda terjebak.', 'win-ai');
+    addThought(state.aiThought.prediction, 'win');
+    storeErrorPattern();
+    updateProfilePanel();
+  } else {
+    state.scores.draw++;
+    document.getElementById('sc-draw').textContent = state.scores.draw;
+    setStatus('Seri — permainan sempurna!', 'draw');
+    addThought('Seri terpaksa. Pemain bermain optimal.', 'info');
+  }
+  document.getElementById('cache-count').textContent = state.transTable.size;
+  renderBoard();
+}
+
+function newGame() {
+  state.board = Array(9).fill(null);
+  state.current = 'X';
+  state.gameOver = false;
+  state.winner = null;
+  state.winLine = [];
+  state.lastMove = -1;
+  state.showHint = false;
+  state.hintCell = -1;
+  state.currentGameMoves = [];
+  state.aiThought = { score: 0, trap: 0, complexity: 0, label: '', prediction: '' };
+  document.getElementById('board-overlay').classList.remove('visible');
+  setStatus('Giliran Anda — Klik sel untuk bermain', 'player-turn');
+  addThought('Ronde baru dimulai.', 'info');
+  updateProfilePanel();
+  renderBoard();
+}
+
+function toggleHint() {
+  if (state.gameOver || state.current !== 'X') return;
+  state.showHint = !state.showHint;
+  if (state.showHint) {
+    const move = getBestMove([...state.board]);
+    state.hintCell = move;
+    addThought(`Hint: sel ${move} direkomendasikan.`, 'accent');
+  } else { state.hintCell = -1; }
+  renderBoard();
+}
+
+function resetAll() {
+  state.scores = {human:0, ai:0, draw:0};
+  state.profile = { corners:0, centers:0, edges:0, total:0, blocks:0, attacks:0 };
+  state.patterns = {};
+  state.transTable = new Map();
+  state.killerMoves = [];
+  state.nodesPruned = 0;
+  document.getElementById('sc-human').textContent = '0';
+  document.getElementById('sc-ai').textContent = '0';
+  document.getElementById('sc-draw').textContent = '0';
+  document.getElementById('pattern-list').innerHTML = '<div class="pattern-item"><span class="pattern-name">Belum ada data</span></div>';
+  document.getElementById('thought-log').innerHTML = '<div class="thought-entry info">> Reset penuh. Semua memori dihapus.</div>';
+  newGame();
+}
+
+function setDifficulty(d) {
+  state.difficulty = d;
+  document.querySelectorAll('.diff-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.d === d);
+  });
+  addThought(`Kesulitan diubah ke: ${d}`, 'accent');
+  newGame();
+}
+
+newGame();
+addThought('Grandmaster Singularity AI v2.0 aktif.', 'win');
+addThought('Transposition Table + Alpha-Beta Pruning dimuat.', 'accent');
+addThought('Isomorphic Symmetry Engine siap.', 'accent');
+</script>

@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grandmaster Singularity RL — Adaptive AI</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --clr-bg: #0a0a0f;
+    --clr-surface: #12121a;
+    --clr-panel: #1a1a26;
+    --clr-border: rgba(255,255,255,0.08);
+    --clr-accent: #7f77dd;
+    --clr-accent2: #1d9e75;
+    --clr-danger: #d85a30;
+    --clr-amber: #ef9f27;
+    --clr-text: #e8e6f0;
+    --clr-muted: #8886a0;
+    --clr-x: #7f77dd;
+    --clr-o: #1d9e75;
+    --cell-size: 100px;
+    --cell-font: 40px;
+    font-family: 'Syne', sans-serif;
+  }
+
+  html, body { height: 100%; background: var(--clr-bg); color: var(--clr-text); }
+
+  .app {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 280px 1fr 300px;
+    grid-template-rows: auto 1fr;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    grid-column: 1/-1;
+    padding: 14px 28px;
+    border-bottom: 0.5px solid var(--clr-border);
+    background: var(--clr-surface);
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--clr-accent), var(--clr-accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; font-size: 18px;
+  }
+  .logo-text { font-size: 16px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo-sub { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--clr-muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 1px; }
+
+  .header-stats { display: flex; gap: 16px; flex-wrap: wrap; }
+  .stat-pill {
+    display: flex; flex-direction: column; align-items: center;
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 8px; padding: 5px 14px; min-width: 54px;
+  }
+  .stat-val { font-size: 17px; font-weight: 700; }
+  .stat-lbl { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--clr-muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 1px; }
+  .stat-val.x-col { color: var(--clr-x); }
+  .stat-val.o-col { color: var(--clr-o); }
+  .stat-val.d-col { color: var(--clr-amber); }
+
+  .header-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .diff-btn {
+    padding: 5px 11px;
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    color: var(--clr-muted); border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; cursor: pointer; transition: all 0.15s;
+  }
+  .diff-btn.active { background: rgba(127,119,221,0.15); border-color: var(--clr-accent); color: var(--clr-accent); }
+
+  /* ── PANELS ── */
+  .left-panel, .right-panel {
+    padding: 18px 14px;
+    background: var(--clr-surface);
+    overflow-y: auto;
+    max-height: calc(100vh - 68px);
+  }
+  .left-panel { border-right: 0.5px solid var(--clr-border); }
+  .right-panel { border-left: 0.5px solid var(--clr-border); }
+
+  .panel-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; color: var(--clr-muted);
+    text-transform: uppercase; letter-spacing: 2px;
+    margin-bottom: 10px; padding-bottom: 7px;
+    border-bottom: 0.5px solid var(--clr-border);
+  }
+
+  .profile-card {
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 10px; padding: 12px; margin-bottom: 10px;
+  }
+  .profile-type { font-size: 13px; font-weight: 700; color: var(--clr-accent); margin-bottom: 4px; }
+  .profile-desc { font-size: 11px; color: var(--clr-muted); line-height: 1.5; }
+
+  .bar-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .bar-name { font-size: 11px; color: var(--clr-muted); }
+  .bar-val { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--clr-text); }
+  .bar-track { background: rgba(255,255,255,0.05); border-radius: 3px; height: 4px; margin-bottom: 8px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+  .bar-fill.purple { background: var(--clr-accent); }
+  .bar-fill.green { background: var(--clr-accent2); }
+  .bar-fill.amber { background: var(--clr-amber); }
+  .bar-fill.danger { background: var(--clr-danger); }
+
+  .thought-log {
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 10px; padding: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px; line-height: 1.9; max-height: 220px; overflow-y: auto;
+  }
+  .thought-entry { margin-bottom: 2px; }
+  .thought-entry.info { color: var(--clr-muted); }
+  .thought-entry.trap { color: var(--clr-amber); }
+  .thought-entry.win { color: var(--clr-accent2); }
+  .thought-entry.danger { color: var(--clr-danger); }
+  .thought-entry.accent { color: var(--clr-accent); }
+  .thought-entry.rl { color: #5ec8ff; }
+
+  /* ── CENTER ── */
+  .center {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-start;
+    padding: 20px 28px; gap: 16px;
+    overflow-y: auto;
+  }
+
+  /* AI Mode badge */
+  .ai-mode-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 20px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    border: 0.5px solid; transition: all 0.4s;
+  }
+  .ai-mode-badge.minimax { background: rgba(239,159,39,0.1); border-color: rgba(239,159,39,0.4); color: var(--clr-amber); }
+  .ai-mode-badge.qtable { background: rgba(94,200,255,0.1); border-color: rgba(94,200,255,0.4); color: #5ec8ff; }
+  .ai-mode-badge .dot { width: 6px; height: 6px; border-radius: 50%; animation: blink 1s infinite; }
+  .ai-mode-badge.minimax .dot { background: var(--clr-amber); }
+  .ai-mode-badge.qtable .dot { background: #5ec8ff; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .status-bar {
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 10px; padding: 9px 20px;
+    font-size: 13px; font-weight: 700;
+    text-align: center; width: 100%; max-width: 440px;
+    min-height: 42px; display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s;
+  }
+  .status-bar.player-turn { border-color: rgba(127,119,221,0.4); color: var(--clr-x); }
+  .status-bar.ai-turn { border-color: rgba(29,158,117,0.4); color: var(--clr-o); }
+  .status-bar.win-human { border-color: rgba(127,119,221,0.6); color: var(--clr-x); background: rgba(127,119,221,0.1); }
+  .status-bar.win-ai { border-color: rgba(29,158,117,0.6); color: var(--clr-o); background: rgba(29,158,117,0.1); }
+  .status-bar.draw { border-color: rgba(239,159,39,0.4); color: var(--clr-amber); }
+
+  /* ── TIMER ── */
+  .timer-wrap {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 10px; padding: 8px 18px; width: 100%; max-width: 440px;
+    transition: border-color 0.3s;
+  }
+  .timer-wrap.danger { border-color: rgba(216,90,48,0.7); animation: heartbeat 0.4s ease-in-out infinite; }
+  @keyframes heartbeat {
+    0%,100% { box-shadow: 0 0 0 0 rgba(216,90,48,0); }
+    50% { box-shadow: 0 0 16px 4px rgba(216,90,48,0.35); }
+  }
+  .timer-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--clr-muted); text-transform: uppercase; letter-spacing: 1px; flex: 1; }
+  .timer-val { font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; color: var(--clr-accent2); transition: color 0.3s; min-width: 32px; text-align: right; }
+  .timer-val.danger-time { color: var(--clr-danger); }
+  .timer-track { flex: 1; background: rgba(255,255,255,0.06); border-radius: 3px; height: 4px; overflow: hidden; margin: 0 10px; }
+  .timer-fill { height: 100%; background: var(--clr-accent2); border-radius: 3px; transition: width 0.9s linear, background 0.3s; }
+  .timer-fill.danger-fill { background: var(--clr-danger); }
+
+  /* ── BOARD CONFIGS ── */
+  .board-wrap { position: relative; }
+  .board { display: grid; gap: 5px; }
+
+  .cell {
+    background: var(--clr-panel);
+    border: 0.5px solid var(--clr-border);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-weight: 800;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    user-select: none; position: relative; overflow: hidden;
+  }
+  .cell:hover:not(.taken):not(.locked) {
+    background: rgba(127,119,221,0.08);
+    border-color: rgba(127,119,221,0.3);
+    transform: scale(1.03);
+  }
+  .cell.x { color: var(--clr-x); border-color: rgba(127,119,221,0.35); }
+  .cell.o { color: var(--clr-o); border-color: rgba(29,158,117,0.35); }
+  .cell.taken { cursor: default; }
+  .cell.locked { cursor: not-allowed; }
+  .cell.winning {
+    background: rgba(239,159,39,0.12); border-color: rgba(239,159,39,0.6);
+    animation: pulse-win 0.8s ease-in-out infinite alternate;
+  }
+  .cell.last-move { border-color: rgba(29,158,117,0.7); }
+  .cell.hint { background: rgba(127,119,221,0.06); border-color: rgba(127,119,221,0.3); }
+  .cell.bait { border-color: rgba(239,159,39,0.5) !important; }
+
+  @keyframes pulse-win { from{box-shadow:0 0 0 0 rgba(239,159,39,0)} to{box-shadow:0 0 12px 3px rgba(239,159,39,0.25)} }
+  @keyframes pop-in { 0%{transform:scale(0.4);opacity:0} 70%{transform:scale(1.1)} 100%{transform:scale(1);opacity:1} }
+  .cell-symbol { display:inline-block; animation:pop-in 0.22s ease forwards; }
+
+  .board-overlay {
+    position:absolute; inset:0;
+    background:rgba(10,10,15,0.65); border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; color:var(--clr-muted);
+    font-family:'JetBrains Mono',monospace; letter-spacing:1px;
+    opacity:0; pointer-events:none; transition:opacity 0.3s;
+  }
+  .board-overlay.visible { opacity:1; pointer-events:all; }
+
+  /* ── OPTION ROW (Board size + First move) ── */
+  .option-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+    width: 100%; max-width: 440px;
+  }
+  .opt-group { display: flex; align-items: center; gap: 6px; }
+  .opt-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--clr-muted); text-transform: uppercase; letter-spacing: 1px; }
+  .size-btn {
+    padding: 5px 10px;
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    color: var(--clr-muted); border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; cursor: pointer; transition: all 0.15s;
+  }
+  .size-btn.active { background: rgba(29,158,117,0.15); border-color: var(--clr-accent2); color: var(--clr-accent2); }
+
+  /* Toggle switch */
+  .toggle-wrap { display: flex; align-items: center; gap: 8px; }
+  .toggle { position: relative; width: 40px; height: 20px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; inset: 0; background: rgba(255,255,255,0.1);
+    border: 0.5px solid var(--clr-border); border-radius: 20px; cursor: pointer; transition: 0.3s;
+  }
+  .toggle-slider::before {
+    content: ''; position: absolute;
+    width: 14px; height: 14px; left: 3px; top: 2px;
+    background: var(--clr-muted); border-radius: 50%; transition: 0.3s;
+  }
+  input:checked + .toggle-slider { background: rgba(29,158,117,0.2); border-color: var(--clr-accent2); }
+  input:checked + .toggle-slider::before { transform: translateX(18px); background: var(--clr-accent2); }
+  .toggle-text { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--clr-muted); }
+
+  /* ── CONTROLS ── */
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .btn {
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    color: var(--clr-text); border-radius: 8px;
+    padding: 7px 16px; font-family: 'Syne', sans-serif;
+    font-size: 11px; font-weight: 700; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s; letter-spacing: 0.5px;
+  }
+  .btn:hover { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.2); }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { border-color: rgba(127,119,221,0.5); color: var(--clr-accent); }
+  .btn.primary:hover { background: rgba(127,119,221,0.1); }
+  .btn.danger-btn { border-color: rgba(216,90,48,0.4); color: var(--clr-danger); }
+  .btn.success-btn { border-color: rgba(29,158,117,0.5); color: var(--clr-accent2); }
+  .btn.rl-btn { border-color: rgba(94,200,255,0.4); color: #5ec8ff; }
+
+  /* ── RIGHT PANEL items ── */
+  .confidence-meter {
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
+  }
+  .conf-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--clr-muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 6px; }
+  .conf-val { font-size: 13px; font-weight: 700; color: var(--clr-accent2); margin-bottom: 4px; line-height: 1.4; }
+  .conf-sub { font-size: 10px; color: var(--clr-muted); }
+
+  .section-gap { margin-bottom: 14px; }
+
+  .pattern-list { display: flex; flex-direction: column; gap: 5px; }
+  .pattern-item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 6px; padding: 6px 9px; font-size: 11px;
+  }
+  .pattern-name { color: var(--clr-muted); font-size: 10px; }
+  .pattern-count { font-family: 'JetBrains Mono', monospace; color: var(--clr-accent); font-size: 11px; }
+
+  .move-seq { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .move-chip {
+    width: 20px; height: 20px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace; font-size: 8px;
+    background: rgba(255,255,255,0.05); border: 0.5px solid var(--clr-border); color: var(--clr-muted);
+  }
+  .move-chip.x-move { background: rgba(127,119,221,0.15); border-color: rgba(127,119,221,0.3); color: var(--clr-x); }
+  .move-chip.o-move { background: rgba(29,158,117,0.12); border-color: rgba(29,158,117,0.3); color: var(--clr-o); }
+
+  .mini-board { display: grid; grid-template-columns: repeat(3,15px); grid-template-rows: repeat(3,15px); gap: 2px; }
+  .mini-cell { width: 15px; height: 15px; background: rgba(255,255,255,0.04); border-radius: 2px; display:flex; align-items:center; justify-content:center; font-size:8px; font-weight:700; }
+  .mini-cell.x { color: var(--clr-x); }
+  .mini-cell.o { color: var(--clr-o); }
+
+  .sym-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(29,158,117,0.12); border: 0.5px solid rgba(29,158,117,0.3);
+    border-radius: 5px; padding: 3px 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--clr-accent2); margin-top: 4px;
+  }
+
+  /* ── RL Q-Table Stats ── */
+  .rl-stats {
+    background: rgba(94,200,255,0.05); border: 0.5px solid rgba(94,200,255,0.2);
+    border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
+  }
+  .rl-stat-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 10px; }
+  .rl-stat-label { color: var(--clr-muted); font-family: 'JetBrains Mono', monospace; font-size: 9px; }
+  .rl-stat-val { color: #5ec8ff; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; }
+
+  /* ── Bridge Status ── */
+  .bridge-status {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--clr-panel); border: 0.5px solid var(--clr-border);
+    border-radius: 8px; padding: 7px 12px; font-size: 10px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .bridge-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .bridge-dot.online { background: var(--clr-accent2); box-shadow: 0 0 6px var(--clr-accent2); }
+  .bridge-dot.offline { background: var(--clr-muted); }
+  .bridge-dot.syncing { background: var(--clr-amber); animation: blink 0.6s infinite; }
+  .bridge-text { color: var(--clr-muted); flex: 1; }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">&#9651;</div>
+      <div>
+        <div class="logo-text">Grandmaster Singularity RL</div>
+        <div class="logo-sub">Q-Learning · Adaptive · Psychological</div>
+      </div>
+    </div>
+    <div class="header-stats">
+      <div class="stat-pill"><div class="stat-val x-col" id="sc-human">0</div><div class="stat-lbl">Anda</div></div>
+      <div class="stat-pill"><div class="stat-val d-col" id="sc-draw">0</div><div class="stat-lbl">Seri</div></div>
+      <div class="stat-pill"><div class="stat-val o-col" id="sc-ai">0</div><div class="stat-lbl">AI</div></div>
+    </div>
+    <div class="header-controls">
+      <div class="diff-btn" data-d="easy" onclick="setDifficulty('easy')">Mudah</div>
+      <div class="diff-btn active" data-d="hard" onclick="setDifficulty('hard')">Grandmaster</div>
+      <div class="diff-btn" data-d="singularity" onclick="setDifficulty('singularity')">Singularity</div>
+    </div>
+  </div>
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="panel-title">Opponent Profiling</div>
+    <div class="profile-card" id="profile-card">
+      <div class="profile-type" id="profile-type">Belum Terdeteksi</div>
+      <div class="profile-desc" id="profile-desc">Mainkan beberapa ronde untuk AI menganalisis gaya bermainmu.</div>
+    </div>
+
+    <div class="section-gap">
+      <div class="bar-label"><span class="bar-name">Corner Tendency</span><span class="bar-val" id="bar-corner-val">0%</span></div>
+      <div class="bar-track"><div class="bar-fill purple" id="bar-corner" style="width:0%"></div></div>
+      <div class="bar-label"><span class="bar-name">Center Rush</span><span class="bar-val" id="bar-center-val">0%</span></div>
+      <div class="bar-track"><div class="bar-fill green" id="bar-center" style="width:0%"></div></div>
+      <div class="bar-label"><span class="bar-name">Agresivitas</span><span class="bar-val" id="bar-aggr-val">0%</span></div>
+      <div class="bar-track"><div class="bar-fill amber" id="bar-aggr" style="width:0%"></div></div>
+      <div class="bar-label"><span class="bar-name">Defensive Rate</span><span class="bar-val" id="bar-def-val">0%</span></div>
+      <div class="bar-track"><div class="bar-fill purple" id="bar-def" style="width:0%"></div></div>
+    </div>
+
+    <div class="panel-title" style="margin-top:4px">Riwayat Langkah</div>
+    <div class="move-seq" id="move-seq"></div>
+
+    <div class="panel-title" style="margin-top:14px">Error Tendency Patterns</div>
+    <div class="pattern-list" id="pattern-list">
+      <div class="pattern-item"><span class="pattern-name">Belum ada data</span></div>
+    </div>
+
+    <div class="panel-title" style="margin-top:14px">Python Bridge</div>
+    <div class="bridge-status" id="bridge-status">
+      <div class="bridge-dot offline" id="bridge-dot"></div>
+      <span class="bridge-text" id="bridge-text">Mendeteksi server...</span>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn success-btn" style="font-size:10px;padding:5px 10px" onclick="saveToLocalFolder()">&#9650; Kirim ke Server</button>
+      <button class="btn" style="font-size:10px;padding:5px 10px" onclick="loadFromLocalFolder()">&#9660; Muat dari Server</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+      <button class="btn rl-btn" style="font-size:10px;padding:5px 10px" onclick="backupBrain()">&#128190; Backup Brain</button>
+      <label class="btn" style="font-size:10px;padding:5px 10px;cursor:pointer;border-color:rgba(94,200,255,0.4);color:#5ec8ff">
+        &#128256; Inject Brain
+        <input type="file" accept=".json" style="display:none" onchange="injectBrain(event)">
+      </label>
+    </div>
+  </div>
+
+  <!-- CENTER -->
+  <div class="center">
+
+    <!-- AI Mode indicator -->
+    <div class="ai-mode-badge minimax" id="ai-mode-badge">
+      <div class="dot"></div>
+      <span id="ai-mode-text">AI Menggunakan Kalkulasi (Minimax)</span>
+    </div>
+
+    <div class="status-bar player-turn" id="status-bar">Giliran Anda — Klik sel untuk bermain</div>
+
+    <!-- Timer -->
+    <div class="timer-wrap" id="timer-wrap">
+      <span class="timer-label">⏱ Waktu</span>
+      <div class="timer-track">
+        <div class="timer-fill" id="timer-fill" style="width:100%"></div>
+      </div>
+      <span class="timer-val" id="timer-val">10</span>
+    </div>
+
+    <!-- Board options -->
+    <div class="option-row">
+      <div class="opt-group">
+        <span class="opt-label">Ukuran:</span>
+        <div class="size-btn active" data-s="3" onclick="setBoardSize(3)">3×3</div>
+        <div class="size-btn" data-s="4" onclick="setBoardSize(4)">4×4</div>
+        <div class="size-btn" data-s="9" onclick="setBoardSize(9)">9×9</div>
+      </div>
+      <div class="opt-group">
+        <span class="opt-label">Mulai Pertama:</span>
+        <div class="toggle-wrap">
+          <label class="toggle">
+            <input type="checkbox" id="first-move-toggle" onchange="toggleFirstMove()">
+            <span class="toggle-slider"></span>
+          </label>
+          <span class="toggle-text" id="first-move-label">AI First</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+      <div class="board-overlay" id="board-overlay">AI sedang berpikir...</div>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" onclick="newGame()">&#8635; Ronde Baru</button>
+      <button class="btn" onclick="toggleHint()">&#128161; Hint</button>
+      <button class="btn danger-btn" onclick="resetAll()">&#128465; Reset Semua</button>
+    </div>
+
+    <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--clr-muted);text-align:center;max-width:400px;line-height:1.8">
+      Q-Learning + Minimax Hybrid · Psychological Baiting · Dual-Layer Persistence
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="panel-title">AI Thought Process</div>
+
+    <div class="confidence-meter">
+      <div class="conf-label">Prediksi AI</div>
+      <div class="conf-val" id="conf-val">—</div>
+      <div class="conf-sub" id="conf-sub">Menunggu giliran AI...</div>
+    </div>
+
+    <div class="section-gap">
+      <div class="bar-label"><span class="bar-name">Eval Score</span><span class="bar-val" id="eval-score-val">+0.0</span></div>
+      <div class="bar-track"><div class="bar-fill purple" id="eval-bar" style="width:50%"></div></div>
+      <div class="bar-label"><span class="bar-name">Trap Score</span><span class="bar-val" id="trap-score-val">0</span></div>
+      <div class="bar-track"><div class="bar-fill amber" id="trap-bar" style="width:0%"></div></div>
+      <div class="bar-label"><span class="bar-name">Complexity</span><span class="bar-val" id="complex-val">0</span></div>
+      <div class="bar-track"><div class="bar-fill green" id="complex-bar" style="width:0%"></div></div>
+      <div class="bar-label"><span class="bar-name">Q-Value</span><span class="bar-val" id="q-val-display">—</span></div>
+      <div class="bar-track"><div class="bar-fill danger" id="q-val-bar" style="width:50%"></div></div>
+    </div>
+
+    <div class="panel-title">Q-Learning Stats</div>
+    <div class="rl-stats">
+      <div class="rl-stat-row"><span class="rl-stat-label">State-Action Pairs</span><span class="rl-stat-val" id="rl-pairs">0</span></div>
+      <div class="rl-stat-row"><span class="rl-stat-label">Games Learned</span><span class="rl-stat-val" id="rl-games">0</span></div>
+      <div class="rl-stat-row"><span class="rl-stat-label">Q Coverage</span><span class="rl-stat-val" id="rl-coverage">0%</span></div>
+      <div class="rl-stat-row"><span class="rl-stat-label">Epsilon (Explore)</span><span class="rl-stat-val" id="rl-epsilon">1.00</span></div>
+      <div class="rl-stat-row"><span class="rl-stat-label">Bait Used</span><span class="rl-stat-val" id="rl-bait">0</span></div>
+    </div>
+
+    <div class="panel-title">Log Pikiran AI</div>
+    <div class="thought-log" id="thought-log">
+      <div class="thought-entry info">> Sistem diinisialisasi.</div>
+      <div class="thought-entry info">> Menunggu permainan dimulai...</div>
+    </div>
+
+    <div class="panel-title" style="margin-top:12px">Symmetry Map</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+      <div class="mini-board" id="sym-board-1"></div>
+      <div style="font-size:16px;color:var(--clr-muted)">&#8596;</div>
+      <div class="mini-board" id="sym-board-2"></div>
+    </div>
+    <div class="sym-badge" id="sym-badge">Rotasi: 0°</div>
+
+    <div class="panel-title" style="margin-top:12px">Transposition Cache</div>
+    <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--clr-muted);line-height:1.9">
+      <div>Entri cache: <span style="color:var(--clr-accent)" id="cache-count">0</span></div>
+      <div>Nodes dipangkas: <span style="color:var(--clr-accent2)" id="nodes-pruned">0</span></div>
+      <div>Killer moves: <span style="color:var(--clr-amber)" id="killer-count">0</span></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════
+   CONSTANTS & CONFIG
+══════════════════════════════════════════════════ */
+const TIMER_MAX = 10;
+const RL_ALPHA  = 0.1;   // learning rate
+const RL_GAMMA  = 0.9;   // discount factor
+const RL_EPSILON_DECAY = 0.98; // exploration decay per game
+const RL_EPSILON_MIN   = 0.05;
+const BAIT_PROB = 0.15;  // 15% psychological bait probability
+
+// 3x3 statics
+const WIN_3 = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const HW_3  = [3,2,3,2,4,2,3,2,3];
+const ROTATIONS_3 = [
+  [0,1,2,3,4,5,6,7,8],[6,3,0,7,4,1,8,5,2],
+  [8,7,6,5,4,3,2,1,0],[2,5,8,1,4,7,0,3,6]
+];
+const REFLECTIONS_3 = [[2,1,0,5,4,3,8,7,6],[6,7,8,3,4,5,0,1,2]];
+const ALL_TRANSFORMS_3 = [...ROTATIONS_3, ...REFLECTIONS_3];
+const FORK_BONUS = 10;
+
+/* ══════════════════════════════════════════════════
+   MAIN STATE
+══════════════════════════════════════════════════ */
+let state = {
+  board: Array(9).fill(null),
+  boardSize: 3,
+  current: 'O',        // O = AI, X = Human. By default AI goes first
+  aiFirst: true,
+  gameOver: false,
+  winLine: [],
+  lastMove: -1,
+  scores: {human:0, ai:0, draw:0},
+  difficulty: 'hard',
+  showHint: false,
+  hintCell: -1,
+  currentGameMoves: [],
+  aiThought: { score:0, trap:0, complexity:0, label:'', prediction:'', qval:0, usedQTable:false, wasBait:false },
+  profile: { corners:0, centers:0, edges:0, total:0, blocks:0, attacks:0 },
+  patterns: {},
+  transTable: new Map(),
+  killerMoves: [],
+  nodesPruned: 0,
+  // RL state
+  qTable: {},           // { "stateKey|move": qval }
+  rlGamesLearned: 0,
+  rlEpsilon: 1.0,
+  rlBaitCount: 0,
+  rlEpisodeHistory: [], // [{state, action}] for current game
+  // Timer
+  timerInterval: null,
+  timerRemaining: TIMER_MAX,
+  // Bridge
+  bridgeOnline: false,
+};
+
+/* ══════════════════════════════════════════════════
+   BOARD SIZE HELPERS
+══════════════════════════════════════════════════ */
+function getWinLines(size) {
+  if (size === 3) return WIN_3;
+  const lines = [];
+  const winLen = size === 4 ? 4 : 5;
+  // rows
+  for (let r=0;r<size;r++) {
+    for (let c=0;c<=size-winLen;c++) {
+      lines.push(Array.from({length:winLen},(_,k)=>r*size+c+k));
+    }
+  }
+  // cols
+  for (let c=0;c<size;c++) {
+    for (let r=0;r<=size-winLen;r++) {
+      lines.push(Array.from({length:winLen},(_,k)=>(r+k)*size+c));
+    }
+  }
+  // diag
+  for (let r=0;r<=size-winLen;r++) {
+    for (let c=0;c<=size-winLen;c++) {
+      lines.push(Array.from({length:winLen},(_,k)=>(r+k)*size+c+k));
+      lines.push(Array.from({length:winLen},(_,k)=>(r+k)*size+(c+winLen-1-k)));
+    }
+  }
+  return lines;
+}
+
+function getHeuristicWeights(size) {
+  const w = Array(size*size).fill(1);
+  const center = Math.floor(size/2);
+  for (let r=0;r<size;r++) for (let c=0;c<size;c++) {
+    const d = Math.max(Math.abs(r-center), Math.abs(c-center));
+    w[r*size+c] = Math.max(1, size - d);
+  }
+  return w;
+}
+
+function getCellSize(size) {
+  if (size===3) return 100;
+  if (size===4) return 78;
+  return 44;
+}
+function getCellFont(size) {
+  if (size===3) return '40px';
+  if (size===4) return '28px';
+  return '14px';
+}
+
+/* ══════════════════════════════════════════════════
+   Q-LEARNING CORE
+══════════════════════════════════════════════════ */
+function stateKey(board) {
+  return board.map(v=>v||'.').join('');
+}
+
+function qKey(board, action) {
+  return stateKey(board) + '|' + action;
+}
+
+function getQ(board, action) {
+  return state.qTable[qKey(board, action)] || 0;
+}
+
+function setQ(board, action, val) {
+  state.qTable[qKey(board, action)] = val;
+}
+
+function getBestQMove(board, empties) {
+  let best = -Infinity, bestMove = empties[0];
+  for (const m of empties) {
+    const q = getQ(board, m);
+    if (q > best) { best = q; bestMove = m; }
+  }
+  return { move: bestMove, qval: best };
+}
+
+function updateQTable(result) {
+  // result: 'ai_win' | 'human_win' | 'draw'
+  const reward = result === 'ai_win' ? 1.0 : result === 'human_win' ? -1.0 : 0.1;
+  // Backward update through episode
+  let futureQ = reward;
+  for (let i = state.rlEpisodeHistory.length-1; i >= 0; i--) {
+    const {boardSnap, action} = state.rlEpisodeHistory[i];
+    const oldQ = getQ(boardSnap, action);
+    const newQ = oldQ + RL_ALPHA * (futureQ - oldQ);
+    setQ(boardSnap, action, newQ);
+    futureQ = RL_GAMMA * newQ;
+  }
+  state.rlEpisodeHistory = [];
+  state.rlGamesLearned++;
+  state.rlEpsilon = Math.max(RL_EPSILON_MIN, state.rlEpsilon * RL_EPSILON_DECAY);
+}
+
+function qTableSize() {
+  return Object.keys(state.qTable).length;
+}
+
+/* ══════════════════════════════════════════════════
+   SYMMETRY (3x3 only)
+══════════════════════════════════════════════════ */
+function canonical(board) {
+  if (state.boardSize !== 3) return stateKey(board);
+  const variants = ALL_TRANSFORMS_3.map(t => t.map(i => board[i]||'.').join(''));
+  return variants.sort()[0];
+}
+
+/* ══════════════════════════════════════════════════
+   GAME LOGIC
+══════════════════════════════════════════════════ */
+function checkWinner(board) {
+  const lines = getWinLines(state.boardSize);
+  for (const line of lines) {
+    const vals = line.map(i=>board[i]);
+    if (vals[0] && vals.every(v=>v===vals[0])) return { winner: vals[0], line };
+  }
+  if (board.every(c=>c!==null)) return { winner:'draw', line:[] };
+  return null;
+}
+
+function forkCount(board, player) {
+  const lines = getWinLines(state.boardSize);
+  const threats = lines.filter(line=>{
+    const vals = line.map(i=>board[i]);
+    return vals.filter(v=>v===player).length===2 && vals.includes(null);
+  });
+  return threats.length;
+}
+
+function complexityScore(board, move) {
+  const tmp=[...board]; tmp[move]='O';
+  return forkCount(tmp,'O') + forkCount(tmp,'X') + (getHeuristicWeights(state.boardSize)[move]||1);
+}
+
+/* ── Minimax with Alpha-Beta ── */
+function minimax(board, depth, alpha, beta, isMax, maxDepth) {
+  const key = canonical(board) + (isMax?'1':'0');
+  if (state.transTable.has(key)) { state.nodesPruned++; return state.transTable.get(key); }
+
+  const res = checkWinner(board);
+  if (res) {
+    const val = res.winner==='O'? 10-depth : res.winner==='X'? depth-10 : 0;
+    state.transTable.set(key, val);
+    return val;
+  }
+  if (depth >= maxDepth) return 0;
+
+  const empties = board.map((v,i)=>v===null?i:-1).filter(i=>i>=0);
+  const ordered = [...state.killerMoves.filter(m=>empties.includes(m)), ...empties.filter(m=>!state.killerMoves.includes(m))];
+
+  if (isMax) {
+    let best = -Infinity;
+    for (const i of ordered) {
+      board[i]='O';
+      const val = minimax(board, depth+1, alpha, beta, false, maxDepth);
+      board[i]=null;
+      if (val>best){best=val; if(depth===0) state.killerMoves=[i,...state.killerMoves].slice(0,4);}
+      alpha=Math.max(alpha,best);
+      if (beta<=alpha){state.nodesPruned++;break;}
+    }
+    state.transTable.set(key,best);
+    return best;
+  } else {
+    let best = Infinity;
+    for (const i of ordered) {
+      board[i]='X';
+      const val = minimax(board, depth+1, alpha, beta, true, maxDepth);
+      board[i]=null;
+      best=Math.min(best,val);
+      beta=Math.min(beta,best);
+      if (beta<=alpha){state.nodesPruned++;break;}
+    }
+    state.transTable.set(key,best);
+    return best;
+  }
+}
+
+/* ── HYBRID: getBestMove ── */
+function getBestMove(board) {
+  const size = state.boardSize;
+  const empties = board.map((v,i)=>v===null?i:-1).filter(i=>i>=0);
+  if (empties.length===0) return -1;
+
+  if (state.difficulty==='easy' && Math.random()<0.5)
+    return empties[Math.floor(Math.random()*empties.length)];
+
+  const HW = getHeuristicWeights(size);
+  const maxDepth = size===3 ? 9 : size===4 ? 4 : 2;
+  const qtableEntries = qTableSize();
+  const useQTable = qtableEntries > 50 && Math.random() > state.rlEpsilon;
+
+  // ── Psychological Bait ──
+  const moveCount = board.filter(v=>v!==null).length;
+  const doBait = !useQTable && moveCount < 3 && Math.random() < BAIT_PROB && Object.keys(state.patterns).length > 0;
+  if (doBait) {
+    const topPattern = Object.entries(state.patterns).sort((a,b)=>b[1]-a[1])[0];
+    if (topPattern) {
+      const trapCell = parseInt(topPattern[0].split('-')[0]);
+      if (empties.includes(trapCell)) {
+        state.aiThought.wasBait = true;
+        state.rlBaitCount++;
+        addThought(`🎭 Psychological bait! Memancing pola error pemain (${topPattern[0]})`, 'trap');
+        return trapCell;
+      }
+    }
+  }
+  state.aiThought.wasBait = false;
+
+  if (useQTable) {
+    const { move, qval } = getBestQMove(board, empties);
+    state.rlEpisodeHistory.push({ boardSnap: [...board], action: move });
+    state.aiThought.usedQTable = true;
+    state.aiThought.qval = qval;
+    const cs = complexityScore(board, move);
+    const fk = forkCount([...board.slice(0,move),'O',...board.slice(move+1)],'O')*0.05;
+    state.aiThought.score = qval*10;
+    state.aiThought.trap = fk;
+    state.aiThought.complexity = cs;
+    state.aiThought.label = 'Q-Table Experience';
+    state.aiThought.prediction = `Q=${qval.toFixed(3)} | Games=${state.rlGamesLearned}`;
+    return move;
+  }
+
+  // Minimax fallback
+  state.aiThought.usedQTable = false;
+  state.nodesPruned = 0;
+  let bestVal=-Infinity, bestMove=-1, trapScore=0, complexity=0;
+
+  for (const i of empties) {
+    board[i]='O';
+    let val = minimax([...board], 0, -Infinity, Infinity, false, maxDepth);
+    board[i]=null;
+    const hw = (HW[i]||1)*0.1;
+    const fk = forkCount([...board.slice(0,i),'O',...board.slice(i+1)],'O')*FORK_BONUS*0.05;
+    const cs = complexityScore(board,i);
+    val += hw + fk + (state.difficulty==='singularity'?cs*0.15:0);
+    if (val>bestVal){bestVal=val;bestMove=i;trapScore=fk;complexity=cs;}
+  }
+
+  // Store to episode for future Q-update
+  state.rlEpisodeHistory.push({ boardSnap:[...board], action:bestMove });
+
+  const isTrap = trapScore>1;
+  state.aiThought.score=bestVal;
+  state.aiThought.trap=trapScore;
+  state.aiThought.complexity=complexity;
+  state.aiThought.qval=getQ(board,bestMove);
+  state.aiThought.label=isTrap?'Jebakan Terdeteksi':bestVal>=8?'Kemenangan Pasti':bestVal<=-8?'Bertahan':bestVal>0?'Posisi Unggul':'Ekuilibrium';
+  state.aiThought.prediction=bestVal>=8?'Kemenangan: 100%':isTrap?`Kemungkinan jebakan: ${Math.min(95,60+trapScore*15)}%`:bestVal>0?`Prediksi unggul: ${Math.min(80,50+bestVal*8)}%`:'Draw optimal';
+  return bestMove;
+}
+
+/* ══════════════════════════════════════════════════
+   TIMER
+══════════════════════════════════════════════════ */
+function startTimer() {
+  clearInterval(state.timerInterval);
+  if (state.gameOver || state.current !== 'X') return;
+  state.timerRemaining = TIMER_MAX;
+  updateTimerUI();
+  state.timerInterval = setInterval(()=>{
+    state.timerRemaining--;
+    updateTimerUI();
+    if (state.timerRemaining <= 0) {
+      clearInterval(state.timerInterval);
+      addThought('⏰ Waktu habis! Blunder tercatat.','danger');
+      state.profile.total++;
+      storeErrorPattern();
+      aiMove();
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(state.timerInterval);
+  state.timerRemaining = TIMER_MAX;
+  updateTimerUI();
+}
+
+function updateTimerUI() {
+  const val = Math.max(0,state.timerRemaining);
+  const pct = (val/TIMER_MAX)*100;
+  const isDanger = val <= 2;
+  const tw = document.getElementById('timer-wrap');
+  const tv = document.getElementById('timer-val');
+  const tf = document.getElementById('timer-fill');
+  if(!tw) return;
+  tw.className = 'timer-wrap' + (isDanger?' danger':'');
+  tv.className = 'timer-val' + (isDanger?' danger-time':'');
+  tv.textContent = val;
+  tf.className = 'timer-fill' + (isDanger?' danger-fill':'');
+  tf.style.width = pct+'%';
+}
+
+/* ══════════════════════════════════════════════════
+   PLAYER / AI MOVES
+══════════════════════════════════════════════════ */
+function humanMove(i) {
+  if (state.gameOver || state.board[i] || state.current!=='X') return;
+  stopTimer();
+  state.board[i]='X';
+  state.lastMove=i;
+  trackMove(i,'X');
+  const res=checkWinner(state.board);
+  if(res){endGame(res);return;}
+  state.current='O';
+  setStatus('AI sedang berpikir...','ai-turn');
+  document.getElementById('board-overlay').classList.add('visible');
+  renderBoard();
+  setTimeout(()=>aiMove(), state.boardSize===9?200:400);
+}
+
+function aiMove() {
+  state.nodesPruned=0;
+  const move=getBestMove([...state.board]);
+  document.getElementById('board-overlay').classList.remove('visible');
+  if(move===-1) return;
+  state.board[move]='O';
+  state.lastMove=move;
+  state.currentGameMoves.push({cell:move, player:'O'});
+
+  const t=state.aiThought;
+  const modeStr = t.usedQTable ? '🧠 Q-Table' : '🔢 Minimax';
+  addThought(`${modeStr} | Sel ${move} | ${t.label}`, t.wasBait?'trap':t.usedQTable?'rl':t.trap>1?'trap':t.score>=8?'win':'accent');
+  if(t.wasBait) addThought(`🎭 Bait aktif! Pola dijebak dari memori.`,'trap');
+  updateAIPanel();
+  updateAIModeUI();
+
+  const res=checkWinner(state.board);
+  if(res){endGame(res);return;}
+  state.current='X';
+  setStatus('Giliran Anda','player-turn');
+  updateProfilePanel();
+  renderBoard();
+  startTimer();
+}
+
+function endGame(res) {
+  state.gameOver=true;
+  state.winLine=res.line;
+  stopTimer();
+
+  let rlResult;
+  if(res.winner==='X'){
+    state.scores.human++;
+    document.getElementById('sc-human').textContent=state.scores.human;
+    setStatus('Luar biasa! Anda menang!','win-human');
+    addThought('Pemain menang. Q-Table diupdate.','danger');
+    rlResult='human_win';
+  } else if(res.winner==='O'){
+    state.scores.ai++;
+    document.getElementById('sc-ai').textContent=state.scores.ai;
+    setStatus('AI menang! Anda terjebak.','win-ai');
+    addThought(t=state.aiThought.prediction,'win');
+    storeErrorPattern();
+    rlResult='ai_win';
+  } else {
+    state.scores.draw++;
+    document.getElementById('sc-draw').textContent=state.scores.draw;
+    setStatus('Seri — permainan sempurna!','draw');
+    addThought('Seri terpaksa. Q-Table diupdate.','info');
+    rlResult='draw';
+  }
+
+  updateQTable(rlResult);
+  updateRLStats();
+  updateProfilePanel();
+  renderBoard();
+  autoSaveToServer();
+}
+
+/* ══════════════════════════════════════════════════
+   TRACKING
+══════════════════════════════════════════════════ */
+function trackMove(cell, player) {
+  const size=state.boardSize;
+  if(player==='X'){
+    state.profile.total++;
+    const isCorner = [0,size-1,size*(size-1),size*size-1].includes(cell);
+    const isCenter = Math.abs(cell-Math.floor(size*size/2))<=1;
+    if(isCorner) state.profile.corners++;
+    if(isCenter) state.profile.centers++;
+    else if(!isCorner) state.profile.edges++;
+    const oFork=forkCount(state.board,'O');
+    if(oFork>0) state.profile.blocks++; else state.profile.attacks++;
+  }
+  state.currentGameMoves.push({cell, player});
+}
+
+function storeErrorPattern() {
+  const xMoves=state.currentGameMoves.filter(m=>m.player==='X').map(m=>m.cell);
+  if(xMoves.length>=2){
+    const key=xMoves.slice(0,3).join('-');
+    state.patterns[key]=(state.patterns[key]||0)+1;
+  }
+}
+
+/* ══════════════════════════════════════════════════
+   NEW GAME / RESET
+══════════════════════════════════════════════════ */
+function newGame() {
+  stopTimer();
+  const size=state.boardSize;
+  state.board=Array(size*size).fill(null);
+  state.gameOver=false;
+  state.winLine=[];
+  state.lastMove=-1;
+  state.showHint=false;
+  state.hintCell=-1;
+  state.currentGameMoves=[];
+  state.rlEpisodeHistory=[];
+  state.aiThought={score:0,trap:0,complexity:0,label:'',prediction:'',qval:0,usedQTable:false,wasBait:false};
+  document.getElementById('board-overlay').classList.remove('visible');
+
+  if(state.aiFirst){
+    state.current='O';
+    setStatus('AI bergerak pertama...','ai-turn');
+    document.getElementById('board-overlay').classList.add('visible');
+    setTimeout(()=>aiMove(),600);
+  } else {
+    state.current='X';
+    setStatus('Giliran Anda — Klik sel untuk bermain','player-turn');
+    renderBoard();
+    startTimer();
+  }
+  updateProfilePanel();
+  updateAIModeUI();
+  updateRLStats();
+  addThought('Ronde baru dimulai.','info');
+}
+
+function resetAll() {
+  stopTimer();
+  state.scores={human:0,ai:0,draw:0};
+  state.profile={corners:0,centers:0,edges:0,total:0,blocks:0,attacks:0};
+  state.patterns={};
+  state.transTable=new Map();
+  state.killerMoves=[];
+  state.nodesPruned=0;
+  state.qTable={};
+  state.rlGamesLearned=0;
+  state.rlEpsilon=1.0;
+  state.rlBaitCount=0;
+  document.getElementById('sc-human').textContent='0';
+  document.getElementById('sc-ai').textContent='0';
+  document.getElementById('sc-draw').textContent='0';
+  document.getElementById('pattern-list').innerHTML='<div class="pattern-item"><span class="pattern-name">Belum ada data</span></div>';
+  document.getElementById('thought-log').innerHTML='<div class="thought-entry info">> Reset penuh. Semua memori dihapus.</div>';
+  newGame();
+}
+
+function toggleHint() {
+  if(state.gameOver||state.current!=='X') return;
+  state.showHint=!state.showHint;
+  if(state.showHint){
+    const move=getBestMove([...state.board]);
+    state.hintCell=move;
+    addThought(`Hint: sel ${move} direkomendasikan.`,'accent');
+  } else { state.hintCell=-1; }
+  renderBoard();
+}
+
+function setDifficulty(d){
+  state.difficulty=d;
+  document.querySelectorAll('.diff-btn').forEach(b=>b.classList.toggle('active',b.dataset.d===d));
+  addThought(`Kesulitan diubah ke: ${d}`,'accent');
+  newGame();
+}
+
+function setBoardSize(s){
+  if(state.boardSize===s) return;
+  state.boardSize=s;
+  state.transTable=new Map();
+  state.killerMoves=[];
+  document.querySelectorAll('.size-btn').forEach(b=>b.classList.toggle('active',parseInt(b.dataset.s)===s));
+  addThought(`Ukuran papan: ${s}×${s}`,'accent');
+  newGame();
+}
+
+function toggleFirstMove(){
+  state.aiFirst=document.getElementById('first-move-toggle').checked;
+  document.getElementById('first-move-label').textContent=state.aiFirst?'AI First':'Player First';
+  addThought(`Giliran pertama: ${state.aiFirst?'AI':'Pemain'}`,'info');
+  newGame();
+}
+
+/* ══════════════════════════════════════════════════
+   RENDER
+══════════════════════════════════════════════════ */
+function renderBoard(){
+  const size=state.boardSize;
+  const cellSize=getCellSize(size);
+  const cellFont=getCellFont(size);
+  const boardEl=document.getElementById('board');
+  boardEl.style.gridTemplateColumns=`repeat(${size},${cellSize}px)`;
+  boardEl.style.gridTemplateRows=`repeat(${size},${cellSize}px)`;
+  boardEl.innerHTML='';
+  state.board.forEach((cell,i)=>{
+    const div=document.createElement('div');
+    div.className='cell';
+    div.style.width=cellSize+'px';
+    div.style.height=cellSize+'px';
+    div.style.fontSize=cellFont;
+    if(cell){div.classList.add(cell.toLowerCase(),'taken');}
+    if(i===state.lastMove) div.classList.add('last-move');
+    if(state.winLine.includes(i)) div.classList.add('winning');
+    if(!cell&&!state.gameOver){
+      if(state.current==='X') div.onclick=()=>humanMove(i);
+      if(state.showHint&&state.hintCell===i) div.classList.add('hint');
+    } else { div.classList.add('locked'); }
+    if(cell){
+      const span=document.createElement('span');
+      span.className='cell-symbol';
+      span.textContent=cell;
+      div.appendChild(span);
+    }
+    boardEl.appendChild(div);
+  });
+  updateMoveSeq();
+  if(size===3) updateSymMap();
+}
+
+function setStatus(text,cls=''){
+  const el=document.getElementById('status-bar');
+  el.textContent=text; el.className='status-bar '+cls;
+}
+
+function addThought(text,type='info'){
+  const log=document.getElementById('thought-log');
+  const entry=document.createElement('div');
+  entry.className=`thought-entry ${type}`;
+  entry.textContent=`> ${text}`;
+  log.appendChild(entry);
+  log.scrollTop=log.scrollHeight;
+}
+
+function updateMoveSeq(){
+  const el=document.getElementById('move-seq');
+  if(!el) return;
+  el.innerHTML=state.currentGameMoves.map(m=>{
+    const isX=m.player==='X';
+    return `<div class="move-chip ${isX?'x-move':'o-move'}">${m.cell}</div>`;
+  }).join('');
+}
+
+function updateSymMap(){
+  if(state.boardSize!==3) return;
+  const sym=getSymmetryInfo(state.board);
+  const b1=document.getElementById('sym-board-1');
+  const b2=document.getElementById('sym-board-2');
+  if(!b1||!b2) return;
+  const rotated=sym.transform.map(i=>state.board[i]);
+  [state.board,rotated].forEach((bd,idx)=>{
+    const el=idx===0?b1:b2;
+    el.innerHTML=bd.map((c,i)=>`<div class="mini-cell ${c?c.toLowerCase():''}">${c||''}</div>`).join('');
+  });
+  document.getElementById('sym-badge').textContent=`Rotasi: ${sym.angle}°`;
+}
+
+function getSymmetryInfo(board){
+  let bestRot=0,bestScore='~';
+  ROTATIONS_3.forEach((rot,idx)=>{
+    const h=rot.map(i=>board[i]||'.').join('');
+    if(h<bestScore){bestScore=h;bestRot=idx;}
+  });
+  return {angle:[0,90,180,270][bestRot],transform:ROTATIONS_3[bestRot]};
+}
+
+function updateAIPanel(){
+  const t=state.aiThought;
+  document.getElementById('conf-val').textContent=t.prediction||'—';
+  document.getElementById('conf-sub').textContent=t.label||'...';
+  const evalNorm=Math.min(100,Math.max(0,(t.score+10)*5));
+  document.getElementById('eval-score-val').textContent=(t.score>=0?'+':'')+t.score.toFixed(1);
+  document.getElementById('eval-bar').style.width=evalNorm+'%';
+  document.getElementById('trap-score-val').textContent=t.trap.toFixed?t.trap.toFixed(1):t.trap;
+  document.getElementById('trap-bar').style.width=Math.min(100,t.trap*20)+'%';
+  document.getElementById('complex-val').textContent=t.complexity;
+  document.getElementById('complex-bar').style.width=Math.min(100,t.complexity*10)+'%';
+  const qNorm=Math.min(100,Math.max(0,(t.qval+1)*50));
+  document.getElementById('q-val-display').textContent=t.qval?t.qval.toFixed(3):'—';
+  document.getElementById('q-val-bar').style.width=qNorm+'%';
+  document.getElementById('cache-count').textContent=state.transTable.size;
+  document.getElementById('nodes-pruned').textContent=state.nodesPruned;
+  document.getElementById('killer-count').textContent=state.killerMoves.length;
+}
+
+function updateAIModeUI(){
+  const badge=document.getElementById('ai-mode-badge');
+  const text=document.getElementById('ai-mode-text');
+  const qtSize=qTableSize();
+  if(qtSize>50&&state.rlEpsilon<0.9){
+    badge.className='ai-mode-badge qtable';
+    text.textContent='AI Menggunakan Pengalaman (Q-Table)';
+  } else {
+    badge.className='ai-mode-badge minimax';
+    text.textContent='AI Menggunakan Kalkulasi (Minimax)';
+  }
+}
+
+function updateRLStats(){
+  const qtSize=qTableSize();
+  const maxPairs=Math.pow(3,9)*9;
+  const coverage=Math.min(100,Math.round(qtSize/Math.max(1,maxPairs)*10000)/100);
+  document.getElementById('rl-pairs').textContent=qtSize;
+  document.getElementById('rl-games').textContent=state.rlGamesLearned;
+  document.getElementById('rl-coverage').textContent=coverage+'%';
+  document.getElementById('rl-epsilon').textContent=state.rlEpsilon.toFixed(2);
+  document.getElementById('rl-bait').textContent=state.rlBaitCount;
+}
+
+function updateProfilePanel(){
+  const p=state.profile;
+  const total=Math.max(1,p.total);
+  const coPct=Math.round(p.corners/total*100);
+  const cePct=Math.round(p.centers/total*100);
+  const agPct=Math.round(p.attacks/total*100);
+  const dfPct=Math.round(p.blocks/total*100);
+  document.getElementById('bar-corner').style.width=coPct+'%';
+  document.getElementById('bar-corner-val').textContent=coPct+'%';
+  document.getElementById('bar-center').style.width=cePct+'%';
+  document.getElementById('bar-center-val').textContent=cePct+'%';
+  document.getElementById('bar-aggr').style.width=agPct+'%';
+  document.getElementById('bar-aggr-val').textContent=agPct+'%';
+  document.getElementById('bar-def').style.width=dfPct+'%';
+  document.getElementById('bar-def-val').textContent=dfPct+'%';
+  const prof=classifyProfile();
+  document.getElementById('profile-type').textContent=prof.type;
+  document.getElementById('profile-desc').textContent=prof.desc;
+  const patEl=document.getElementById('pattern-list');
+  const entries=Object.entries(state.patterns).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  if(entries.length){
+    patEl.innerHTML=entries.map(([k,v])=>`<div class="pattern-item"><span class="pattern-name">${k}</span><span class="pattern-count">×${v}</span></div>`).join('');
+  }
+}
+
+function classifyProfile(){
+  const p=state.profile;
+  if(p.total<3) return{type:'Belum Terdeteksi',desc:'Mainkan beberapa ronde untuk AI menganalisis gaya bermainmu.'};
+  const cornerRate=p.corners/p.total;
+  const centerRate=p.centers/p.total;
+  const aggrRate=p.attacks/p.total;
+  if(cornerRate>0.5) return{type:'Corner Specialist',desc:'Kamu suka menguasai sudut. AI akan counter dengan strategi edge-fork.'};
+  if(centerRate>0.4) return{type:'Center Rusher',desc:'Kamu agresif dari tengah. AI akan menjebak dari sudut-sudut.'};
+  if(aggrRate>0.5) return{type:'Aggressive Attacker',desc:'Kamu menyerang. AI akan bermain counter-attacking dan menunggu celah.'};
+  return{type:'Defensive Player',desc:'Kamu cenderung reaktif. AI akan bermain expansive untuk memaksamu kewalahan.'};
+}
+
+/* ══════════════════════════════════════════════════
+   DUAL-LAYER PERSISTENCE
+══════════════════════════════════════════════════ */
+function getBrainData(){
+  return {
+    qTable: state.qTable,
+    scores: state.scores,
+    profile: state.profile,
+    patterns: state.patterns,
+    rlGamesLearned: state.rlGamesLearned,
+    rlEpsilon: state.rlEpsilon,
+    rlBaitCount: state.rlBaitCount,
+    timestamp: new Date().toISOString(),
+    version: '3.0-RL'
+  };
+}
+
+function applyBrainData(data){
+  if(!data) return;
+  if(data.qTable) state.qTable={...data.qTable};
+  if(data.scores) state.scores={...data.scores};
+  if(data.profile) state.profile={...data.profile};
+  if(data.patterns) state.patterns={...data.patterns};
+  if(typeof data.rlGamesLearned==='number') state.rlGamesLearned=data.rlGamesLearned;
+  if(typeof data.rlEpsilon==='number') state.rlEpsilon=data.rlEpsilon;
+  if(typeof data.rlBaitCount==='number') state.rlBaitCount=data.rlBaitCount;
+  document.getElementById('sc-human').textContent=state.scores.human;
+  document.getElementById('sc-ai').textContent=state.scores.ai;
+  document.getElementById('sc-draw').textContent=state.scores.draw;
+  updateRLStats();
+  updateAIModeUI();
+  updateProfilePanel();
+}
+
+/* ── Python Bridge ── */
+async function saveToLocalFolder(){
+  setBridgeStatus('syncing','Mengirim ke server...');
+  try {
+    const res=await fetch('http://localhost:5000/data',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(getBrainData())
+    });
+    if(res.ok){
+      setBridgeStatus('online','Tersimpan ke ai_brain.json ✓');
+      addThought('💾 Data berhasil disimpan ke server Python.','win');
+    } else {
+      setBridgeStatus('offline','Server error: '+res.status);
+    }
+  } catch(e){
+    setBridgeStatus('offline','Server offline (jalankan app.py)');
+    addThought('⚠️ Server Python tidak aktif. Gunakan Backup Brain.','danger');
+  }
+}
+
+async function loadFromLocalFolder(){
+  setBridgeStatus('syncing','Memuat dari server...');
+  try {
+    const res=await fetch('http://localhost:5000/data');
+    if(res.ok){
+      const data=await res.json();
+      applyBrainData(data);
+      setBridgeStatus('online','Data dimuat dari ai_brain.json ✓');
+      addThought(`🧠 Brain dimuat! Q-Pairs: ${qTableSize()}, Games: ${state.rlGamesLearned}`,'rl');
+    } else {
+      setBridgeStatus('offline','Belum ada data tersimpan');
+    }
+  } catch(e){
+    setBridgeStatus('offline','Server offline (jalankan app.py)');
+    addThought('⚠️ Server Python tidak aktif.','danger');
+  }
+}
+
+async function autoSaveToServer(){
+  if(!state.bridgeOnline) return;
+  try {
+    await fetch('http://localhost:5000/data',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(getBrainData())
+    });
+    addThought('☁️ Auto-save ke server berhasil.','rl');
+  } catch(e){}
+}
+
+async function checkBridge(){
+  try {
+    const res=await fetch('http://localhost:5000/ping',{signal:AbortSignal.timeout(2000)});
+    if(res.ok){
+      state.bridgeOnline=true;
+      setBridgeStatus('online','Server aktif — Python Bridge online');
+      loadFromLocalFolder();
+    } else { setBridgeStatus('offline','Server tidak merespons'); }
+  } catch(e){
+    setBridgeStatus('offline','Offline — Jalankan python app.py');
+  }
+}
+
+function setBridgeStatus(status, msg){
+  const dot=document.getElementById('bridge-dot');
+  const text=document.getElementById('bridge-text');
+  if(!dot||!text) return;
+  dot.className='bridge-dot '+status;
+  text.textContent=msg;
+  if(status==='online') state.bridgeOnline=true;
+  if(status==='offline') state.bridgeOnline=false;
+}
+
+/* ── Export/Import JSON ── */
+function backupBrain(){
+  const data=JSON.stringify(getBrainData(),null,2);
+  const blob=new Blob([data],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='ai_brain_backup.json';
+  a.click(); URL.revokeObjectURL(url);
+  addThought('📁 Brain backup berhasil didownload.','rl');
+}
+
+function injectBrain(event){
+  const file=event.target.files[0];
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try {
+      const data=JSON.parse(e.target.result);
+      applyBrainData(data);
+      addThought(`🧠 Brain inject! Q-Pairs: ${qTableSize()}, Games: ${state.rlGamesLearned}`,'rl');
+    } catch(err){ addThought('❌ File JSON tidak valid.','danger'); }
+  };
+  reader.readAsText(file);
+  event.target.value='';
+}
+
+/* ══════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════ */
+newGame();
+addThought('Grandmaster Singularity RL v3.0 aktif.','win');
+addThought('Q-Learning Engine + Minimax Hybrid dimuat.','rl');
+addThought('Psychological Baiting Engine siap (15%).','trap');
+setTimeout(checkBridge, 500);
+</script>
+</body>
+</html>
